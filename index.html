@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>APL Insight Hub</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+
+    <!-- CDNs for functionality -->
+    <!-- SheetJS for Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- PapaParse for CSV -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Chart.js for visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- html2pdf for report generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <!-- Firebase SDKs (Compat format for simpler vanilla JS usage) -->
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+    
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar">
+            <div class="logo">
+                <div class="logo-icon"><i class="fa-solid fa-chart-pie"></i></div>
+                <h2>Insight Hub</h2>
+            </div>
+            
+            <ul class="nav-links">
+                <li class="active" data-target="view-dashboard"><i class="fa-solid fa-house"></i> Dashboard</li>
+                <li data-target="view-upload"><i class="fa-solid fa-cloud-arrow-up"></i> Upload Data</li>
+                <li data-target="view-events"><i class="fa-solid fa-calendar-check"></i> Events</li>
+                <li data-target="view-settings"><i class="fa-solid fa-gear"></i> Settings</li>
+            </ul>
+
+            <div class="powered-by">
+                <small>Powered by Gemini AI</small>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="top-header">
+                <h1 id="page-title">Dashboard</h1>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="app.navigateTo('view-upload')">
+                        <i class="fa-solid fa-plus"></i> New Event
+                    </button>
+                </div>
+            </header>
+
+            <!-- VIEW: DASHBOARD -->
+            <section id="view-dashboard" class="view active">
+                <div class="stats-grid">
+                    <div class="stat-card glass-panel">
+                        <div class="stat-icon" style="background: rgba(59, 130, 246, 0.2); color: #3b82f6;"><i class="fa-solid fa-users"></i></div>
+                        <div class="stat-info">
+                            <h3>Total Teams</h3>
+                            <h2 id="dash-total-teams">0</h2>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <div class="stat-icon" style="background: rgba(16, 185, 129, 0.2); color: #10b981;"><i class="fa-solid fa-calendar"></i></div>
+                        <div class="stat-info">
+                            <h3>Total Events</h3>
+                            <h2 id="dash-total-events">0</h2>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <div class="stat-icon" style="background: rgba(139, 92, 246, 0.2); color: #8b5cf6;"><i class="fa-solid fa-percent"></i></div>
+                        <div class="stat-info">
+                            <h3>Avg Completeness</h3>
+                            <h2 id="dash-avg-complete">0%</h2>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="chart-container glass-panel">
+                        <h3>Project Completeness Distribution</h3>
+                        <canvas id="completenessChart"></canvas>
+                    </div>
+                    <div class="chart-container glass-panel">
+                        <h3>Event Participation Trends</h3>
+                        <canvas id="participationChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: UPLOAD -->
+            <section id="view-upload" class="view hidden">
+                <div class="upload-container glass-panel">
+                    <h2>Upload Event Data</h2>
+                    <p>Upload Google Form responses (Excel/CSV) to automatically analyze the event.</p>
+                    
+                    <div class="form-group">
+                        <label>Event Name</label>
+                        <input type="text" id="upload-event-name" class="input-field" placeholder="e.g., Build with AI Hackathon 2026">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Event Date</label>
+                        <input type="date" id="upload-event-date" class="input-field">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label><i class="fa-regular fa-image" style="color: var(--primary);"></i> Event Cover Image URL (Optional)</label>
+                        <input type="text" id="upload-event-image" class="input-field" placeholder="e.g. https://example.com/banner.jpg">
+                    </div>
+
+                    <div class="drop-zone" id="drop-zone">
+                        <i class="fa-solid fa-file-excel drop-icon"></i>
+                        <h3>Drag & Drop Excel/CSV File here</h3>
+                        <p>or</p>
+                        <button class="btn btn-outline" onclick="document.getElementById('file-input').click()">Browse Files</button>
+                        <input type="file" id="file-input" accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel" hidden>
+                        <div id="file-name-display" style="margin-top: 10px; color: #a78bfa; font-weight: bold;"></div>
+                    </div>
+
+                    <div style="text-align: center; margin: 20px 0; color: #94a3b8; font-weight: bold;">— OR —</div>
+
+                    <div class="form-group" style="background: rgba(15, 23, 42, 0.4); padding: 20px; border-radius: 12px; border: 1px solid var(--panel-border);">
+                        <label><i class="fa-solid fa-link" style="color: var(--secondary);"></i> Import from Public Google Sheet</label>
+                        <div style="display: flex; gap: 10px; margin-top: 10px;">
+                            <input type="text" id="upload-sheet-url" class="input-field" placeholder="Paste Google Sheet URL (must be 'Anyone with link can view')">
+                            <button class="btn" id="btn-fetch-url" style="white-space: nowrap; background: var(--secondary); color: white; border: none;"><i class="fa-solid fa-cloud-arrow-down"></i> Fetch Data</button>
+                        </div>
+                    </div>
+
+                    <div class="action-bar" style="margin-top: 2rem; text-align: right;">
+                        <button class="btn btn-primary" id="btn-process-data" disabled>
+                            <i class="fa-solid fa-microchip"></i> Analyze Local File
+                        </button>
+                    </div>
+                    
+                    <!-- Processing Overlay -->
+                    <div id="processing-overlay" class="hidden">
+                        <div class="spinner"></div>
+                        <p id="processing-status">Reading file...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: EVENTS LIST -->
+            <section id="view-events" class="view hidden">
+                <div class="glass-panel">
+                    <h2>Processed Events</h2>
+                    <div class="table-responsive">
+                        <table class="data-table" id="events-table">
+                            <thead>
+                                <tr>
+                                    <th>Event Name</th>
+                                    <th>Date</th>
+                                    <th>Teams</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="events-table-body">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: EVENT DETAIL / REPORT -->
+            <section id="view-event-detail" class="view hidden">
+                <div class="action-bar" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+                    <button class="btn btn-outline" onclick="app.navigateTo('view-events')"><i class="fa-solid fa-arrow-left"></i> Back</button>
+                    <div>
+                        <button class="btn btn-outline" id="btn-generate-ai"><i class="fa-solid fa-wand-magic-sparkles"></i> Generate AI Insights</button>
+                        <button class="btn btn-primary" onclick="app.downloadReport()"><i class="fa-solid fa-download"></i> Export PDF Report</button>
+                    </div>
+                </div>
+
+                <div id="report-content" class="report-container">
+                    <!-- Report Document Header -->
+                    <div class="report-doc-header">
+                        <div class="header-left">
+                            <img src="gdg_logo.png" alt="GDG Indore Logo" class="report-logo">
+                        </div>
+                        <div class="header-right">
+                            <h1 id="detail-event-name">Event Name</h1>
+                            <p id="detail-event-date">Date</p>
+                        </div>
+                    </div>
+
+                    <div class="report-banner-container">
+                        <img id="detail-event-image" class="report-banner" style="display: none;" />
+                    </div>
+
+                    <div class="report-section">
+                        <div class="stats-grid">
+                            <div class="stat-card glass-panel">
+                                <h3>Total Participation</h3>
+                                <h2 id="detail-teams-count">0 Teams</h2>
+                            </div>
+                            <div class="stat-card glass-panel">
+                                <h3>Avg Project Completion</h3>
+                                <h2 id="detail-avg-completion-score">-</h2>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="report-section">
+                        <h3 class="section-title">🏆 Event Winners</h3>
+                        <div class="winners-container">
+                            <div class="winner-card silver">
+                                <div class="badge">2nd Place</div>
+                                <select id="winner-2" class="input-field winner-select"><option value="">Select Team...</option></select>
+                                <div class="winner-display-name" id="winner-2-display"></div>
+                            </div>
+                            <div class="winner-card gold">
+                                <div class="badge">1st Place</div>
+                                <select id="winner-1" class="input-field winner-select"><option value="">Select Team...</option></select>
+                                <div class="winner-display-name" id="winner-1-display"></div>
+                            </div>
+                            <div class="winner-card bronze">
+                                <div class="badge">3rd Place</div>
+                                <select id="winner-3" class="input-field winner-select"><option value="">Select Team...</option></select>
+                                <div class="winner-display-name" id="winner-3-display"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="report-section ai-insights-panel glass-panel">
+                        <h3 class="section-title"><i class="fa-solid fa-sparkles" style="color: #a855f7;"></i> Executive AI Summary</h3>
+                        <div id="ai-summary-content">
+                            <p class="placeholder-text">Click "Generate AI Insights" to summarize learnings and challenges from the event data.</p>
+                        </div>
+                    </div>
+
+                    <div class="report-section">
+                        <h3 class="section-title">Detailed Participant List</h3>
+                        <div class="table-responsive">
+                            <table class="data-table" id="teams-table">
+                                <thead>
+                                    <tr>
+                                        <th>Team Name</th>
+                                        <th>Project Title</th>
+                                        <th style="width: 150px;">Project Completion</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="teams-table-body">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="report-footer">
+                        <p>© 2026 Google Developer Groups • Generated by APL Insight Hub</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: SETTINGS -->
+            <section id="view-settings" class="view hidden">
+                <div class="glass-panel max-w-2xl">
+                    <h2>Settings</h2>
+                    <p>Configure API keys and platform settings. These are saved securely in your browser.</p>
+                    
+                    <div class="form-group" style="margin-top: 20px;">
+                        <label>Google Gemini API Key <small>(Required for AI Insights & Smart Column Mapping)</small></label>
+                        <input type="password" id="setting-gemini-key" class="input-field" placeholder="AIzaSy...">
+                        <small style="color: #94a3b8; display: block; margin-top: 5px;">Get your key from Google AI Studio.</small>
+                    </div>
+
+                    <div class="form-group" style="margin-top: 20px;">
+                        <label>Firebase Configuration (JSON) <small>(Required for Online Database)</small></label>
+                        <textarea id="setting-firebase-config" class="input-field" rows="6" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", ...}' style="font-family: monospace;"></textarea>
+                        <small style="color: #94a3b8; display: block; margin-top: 5px;">Paste the config object from your Firebase Console (Web App settings).</small>
+                    </div>
+
+                    <button class="btn btn-primary" onclick="app.saveSettings()">Save Settings</button>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <script src="database.js?v=2"></script>
+    <script src="aiService.js?v=2"></script>
+    <script src="dataProcessor.js?v=2"></script>
+    <script src="app.js?v=2"></script>
+</body>
+</html>
